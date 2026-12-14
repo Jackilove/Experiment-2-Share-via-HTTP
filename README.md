@@ -1,4 +1,7 @@
 # 渡口 Ferry · Share via HTTP
+
+[开发档案与实验三复现指南](DEVELOPMENT.md) · 原始 Prompt、AI 处理结果、提交证据、环境配置、测试与实机验收。
+
 Windows 与手机在可信局域网内双向传输，使用浏览器即可。实测 Python 3.14.3、Windows 和 Edge，两端浏览器分别使用桌面及 390×844 触控视口。项目内已包含运行时依赖。
 
 ## 实验三复现
