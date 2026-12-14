@@ -1,0 +1,1 @@
+{"name":"share-via-http","private":true,"scripts":{"test":"node test.cjs"},"dependencies":{"lucide":"0.468.0","qrcode-generator":"1.4.4"}}

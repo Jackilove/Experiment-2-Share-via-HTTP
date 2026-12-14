@@ -1,67 +1,120 @@
-import secrets, socket, json, html, threading, webbrowser
+import secrets, socket, json, threading, webbrowser, re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from email.parser import BytesParser
 from email.policy import default
 from urllib.parse import quote
 
+ROOT=Path(__file__).parent
+LIMIT=50*1024**2
+
 def addresses():
-    return sorted({'127.0.0.1', *socket.gethostbyname_ex(socket.gethostname())[2]})
+    ips=['127.0.0.1']
+    try:
+        with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as s:
+            s.connect(('192.0.2.1',80))
+            ips.insert(0,s.getsockname()[0])
+    except OSError: pass
+    try: ips.extend(socket.gethostbyname_ex(socket.gethostname())[2])
+    except OSError: pass
+    return list(dict.fromkeys(ips))
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args): pass
 
-    def send(self,body,status=200,name=None):
+    def send(self,body=b'',status=200,name=None,mime='text/html; charset=utf-8'):
         self.send_response(status)
         if name:
             self.send_header('Content-Disposition',"attachment; filename*=UTF-8''"+quote(name,safe=''))
-        self.send_header('Content-Type','application/octet-stream' if name else 'text/html; charset=utf-8')
+            mime='application/octet-stream'
+        self.send_header('Content-Type',mime)
         self.send_header('Cache-Control','no-store')
         self.send_header('Referrer-Policy','no-referrer')
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('X-Frame-Options','DENY')
         self.send_header('Content-Length',str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 
-    def admin(self):
-        return self.client_address[0]=='127.0.0.1' and self.headers.get('Host')==self.server.host and self.path==self.server.key
+    def route(self):
+        s=self.server
+        base,_,tail=self.path[1:].partition('/')
+        admin=base==s.key and self.client_address[0]=='127.0.0.1' and self.headers.get('Host')==s.host
+        return admin,admin or bool(s.room and base==s.room),tail
+
+    def gone(self):
+        self.send('<meta charset=utf-8><meta name=viewport content="width=device-width"><h2>404 · 连接已结束，请重新扫码</h2>'.encode(),404)
 
     def do_GET(self):
-        if self.admin():
-            page=Path(__file__).with_name('index.html').read_text('utf-8-sig')
-            return self.send(page.replace('IPS_HERE',json.dumps(addresses())).encode())
-        path,files=self.server.batch
-        if files and self.path==path:
-            rows=''.join(f'<a download href="{path}/{i}">{html.escape(n)}　 ·　 {len(b):,} B　 ↓</a>' for i,(n,b) in enumerate(files))
-            return self.send(('<meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><style>body{background:#eff5f4;color:#143644;font:18px Microsoft YaHei;margin:10% auto;width:85%;max-width:720px}a{display:block;background:white;padding:22px;margin:12px 0;color:#007660;border-radius:14px;overflow-wrap:anywhere}</style>SHARE VIA HTTP　 /　 RECEIVE<h1>接收文件</h1>点击文件名下载到本机。'+rows).encode())
-        for i,(name,data) in enumerate(files):
-            if self.path==f'{path}/{i}':return self.send(data,name=name)
-        self.send('<meta charset=utf-8><h1>404 · 分享已停止或链接无效</h1>'.encode(),404)
+        if self.path in ['/vendor/lucide.min.js','/vendor/qrcode.js']:
+            return self.send((ROOT/self.path[1:]).read_bytes(),mime='text/javascript')
+        s=self.server
+        with s.lock:
+            admin,valid,tail=self.route()
+            if not valid:return self.gone()
+            if not tail:
+                config=dict(admin=admin,ips=addresses() if admin else [])
+                page=(ROOT/'index.html').read_text('utf-8-sig').replace('CONFIG_HERE',json.dumps(config))
+                return self.send(page.encode())
+            if tail=='state':
+                def manifest(box):return [[k,n,len(b)] for k,(n,b) in box.items()]
+                obj=dict(room=s.room,outbox=manifest(s.outbox),inbox=manifest(s.inbox) if admin else [])
+                return self.send(json.dumps(obj).encode(),mime='application/json')
+            file=(s.inbox if admin else s.outbox).get(tail)
+        if file:return self.send(file[1],name=file[0])
+        self.gone()
 
     def do_POST(self):
-        if not self.admin() or self.headers.get('X-Local')!='1':return self.send(b'',403)
+        s=self.server
+        admin,valid,tail=self.route()
+        if not valid or self.headers.get('X-Transfer')!='1':return self.send(b'',403)
+        if tail in ('open','stop','clear') and admin:
+            with s.lock:
+                if tail=='clear':s.inbox={}
+                elif tail=='stop':s.room='';s.inbox={};s.outbox={}
+                elif not s.room:s.room=secrets.token_urlsafe(20)
+            return self.send()
+        if tail!='upload' or not s.room:return self.send(b'',403)
+        room=s.room
         size=int(self.headers.get('Content-Length',0))
-        if not size:
-            self.server.batch=('',[])
-            return self.send(b'')
-        if size>52*1024**2:return self.send(b'',413)
-        msg=BytesParser(policy=default).parsebytes(('Content-Type: '+self.headers['Content-Type']+'\r\n\r\n').encode()+self.rfile.read(size))
-        files=[(p.get_filename(),p.get_payload(decode=True)) for p in msg.iter_parts() if p.get_filename()]
-        if not files:return self.send(b'',400)
-        path='/s/'+secrets.token_urlsafe(18)
-        self.server.batch=(path,files)
-        self.send(path.encode())
+        if not 0<size<=LIMIT+1024**2:return self.send(b'',413)
+        content=self.headers.get('Content-Type','')
+        if not content.startswith('multipart/form-data;'):return self.send(b'',400)
+        if not s.slots.acquire(False):return self.send(b'',429)
+        try:
+            self.connection.settimeout(60)
+            raw=self.rfile.read(size)
+            if len(raw)!=size:return self.send(b'',400)
+            msg=BytesParser(policy=default).parsebytes(('Content-Type: '+content+'\r\n\r\n').encode()+raw)
+            files={}
+            for part in msg.iter_parts():
+                name=re.sub(r'[\\/:*?"<>|\x00-\x1f]','_',part.get_filename() or '')
+                if name and not part.is_multipart():
+                    files[secrets.token_hex(12)]=(name,part.get_payload(decode=True))
+            if not files or msg.defects:return self.send(b'',400)
+            with s.lock:
+                if s.room!=room:return self.gone()
+                batch=files if admin else {**s.inbox,**files}
+                if len(batch)>100 or sum(len(b) for n,b in batch.values())>LIMIT:return self.send(b'',413)
+                if admin:s.outbox=batch
+                else:s.inbox=batch
+            self.send()
+        finally:s.slots.release()
 
 def start(bind='0.0.0.0'):
     s=ThreadingHTTPServer((bind,0),Handler)
     s.host='127.0.0.1:'+str(s.server_port)
-    s.key='/manage/'+secrets.token_urlsafe(24)
-    s.batch=('',[])
+    s.key=secrets.token_urlsafe(24)
+    s.room=''
+    s.lock=threading.Lock()
+    s.slots=threading.BoundedSemaphore(2)
+    s.inbox={};s.outbox={}
     threading.Thread(target=s.serve_forever,daemon=True).start()
     return s
 
 if __name__=='__main__':
     server=start()
-    url='http://'+server.host+server.key
+    url='http://'+server.host+'/'+server.key
     print('Local control only:',url)
     webbrowser.open(url)
     try:threading.Event().wait()

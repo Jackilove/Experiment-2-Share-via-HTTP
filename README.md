@@ -1,12 +1,14 @@
-# Share via HTTP · BARA 实验二
-在可信局域网中由一台 Windows 电脑提供文件，接收端只需浏览器。Python 3.14.3、Windows、Edge 已测。运行不需要 pip 包。
+# 渡口 · Share via HTTP
+Windows 与 iPhone 在同一局域网双向收发。手机使用 Safari，无需安装客户端。电脑端使用 Python 3.14.3 标准库，运行时无需 npm、pip 或外部 CDN。
 
-## 从零复现
-1. 在获得仓库读权限后执行 git clone https://github.com/Jackilove/Experiment-2-Share-via-HTTP.git ，进入目录。确认 python --version 可用。双击启动.cmd 或执行 python app.py，保留终端。浏览器自动打开控制页，若被拦截可在本机打开终端打印的管理地址。不要对外发送管理地址。
-2. Pick items 选择任意小文件，可按 Ctrl 多选。也可先从通讯录导出虚拟名片，再用“导入联系人”选择 .vcf。一次最多 50 MiB。文件通过 multipart POST 进入内存，服务只按随机批次和序号读取，不开放磁盘目录。
-3. 默认生成 127.0.0.1 链接，适合同机测试。跨设备时 Change IP 选择与接收端同网段的 IPv4，再点应用、Share URL、Copy。选择地址只改变链接，服务始终监听全部 IPv4 接口。接收端打开链接并点击文件。复制失败可手动选择地址。无法连接时检查网络隔离和专用网络的防火墙权限。
-4. 再选文件会替换旧批次。停止分享后重新打开旧链接应显示 404。刷新或关闭网页不会终止服务，重新打开控制页后可新建批次覆盖旧分享。彻底退出请在终端按 Ctrl+C。已下载副本不能收回。
-5. HTTP 无加密、无用户认证，不要在公网使用或分享敏感资料。仅用于小规模演示，没有抗并发滥用设计。
+## 从零开始
+1. 获取仓库读权限后执行 git clone https://github.com/Jackilove/Experiment-2-Share-via-HTTP.git ，进入目录。确认 python --version 可用，双击启动.cmd 或运行 python app.py，保留终端。本机管理页自动打开。不要转发终端打印的控制地址。
+2. 电脑与 iPhone 接入同一可信 Wi-Fi。电脑点击“开启连接”，用手机相机扫描二维码，在 Safari 打开。默认 IP 按系统路由选择，若 VPN 或虚拟网卡导致错误，按 ipconfig 中 Wi-Fi 的 IPv4 切换后重新扫码。127.0.0.1 只用于单机测试。仅切换地址不会撤销原链接。
+3. 电脑拖放或多选文件，手机点下载，在 Safari 的下载列表或“文件”中查看。换一批文件后，手机自动刷新，旧文件直链失效。联系人先导出为 .vcf 再点“联系人”选择。
+4. 手机点“选择文件”，从系统菜单选择照片图库或文件。等待发送完成，在电脑“来自 iPhone”点击下载保存。清空收件箱前先保存。手机无法浏览电脑收件箱。每方向各 50 MiB、100 项，电脑发送替换上一批，手机回传累加。
+5. 结束连接会清空双向暂存并撤销地址。关网页不会停服务，终端 Ctrl+C 退出。文件在内存中暂存，下载副本不会被撤销。HTTP 无加密，持码者可读发送区和上传，勿分享敏感文件或暴露到公网。
+6. 若扫码无法打开，请检查两端网络、无线客户端隔离及 Windows 专用网络对 Python 的访问权限。校园网若禁止设备互访，请换可互访的私人 Wi-Fi。不要关闭整个防火墙。
 
-## 实验三复测
-另装 Node.js、Edge，在项目内 npm install --no-save playwright 后 node test.cjs。脚本仅监听本机，在两个独立上下文测试，自动退出，frames 下产生 12 张带字幕截图。样本由脚本生成，不需要真实联系人。每张按数字顺序展示 6 秒即为本次 72 秒演示。更多细节见 TRACE.md。
+## 复现与组件
+测试另装 Node.js、Edge，运行 npm install --no-save playwright 后 npm test。独立电脑和移动视口通过回环地址自动联测，截图写入 frames。实机验收请按第 2–5 步操作，核对下载内容及结束后的旧链接。详见 TRACE.md。
+vendor 内含 [Lucide 0.468.0](https://github.com/lucide-icons/lucide) 与 [QRCode Generator 1.4.4](https://github.com/kazuhikoarase/qrcode-generator)，保留原始许可声明。

@@ -1,43 +1,104 @@
-<!doctype html><meta charset=utf-8><title>Share via HTTP</title>
+<!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>渡口 · Share via HTTP</title>
 <style>
-body{background:#edf4f3;color:#123849;font:16px "Microsoft YaHei";margin:5vh auto;width:82%;max-width:920px}
-header,section,dialog{padding:30px 36px;border:0;border-radius:22px;background:white;margin-bottom:16px}
-header{background:#103748;color:white}small{letter-spacing:3px;color:#55debd}h1{margin:12px 0 4px}p{margin:10px 0 20px}
-button,select{font:inherit;padding:12px 21px;border:none;border-radius:10px;background:#dcf3ee;color:#07594f;cursor:pointer;margin-right:8px}
-.primary{background:#007963;color:white}#list div,code{display:block;background:#eff6f7;padding:14px;margin:8px 0;border-radius:9px;overflow-wrap:anywhere}code{font-size:18px}dialog{margin:auto}dialog::backdrop{background:#12384999}#stop{color:#a13830;background:#fff0ec}b{float:right}footer{color:#506975}
+*{box-sizing:border-box}body{margin:0;color:#192744;background:#f3f5fa;font:15px/1.55 -apple-system,BlinkMacSystemFont,"Microsoft YaHei",sans-serif}
+main{max-width:1120px;margin:auto;padding:0 32px 80px}nav,button,a,.row,.brand,.actions{display:flex;align-items:center;gap:10px}
+nav,.row{justify-content:space-between}nav{height:96px}.brand{font-size:22px;font-weight:800}.mark{background:#4054ee;color:white;padding:9px;border-radius:14px;display:flex;transform:rotate(-7deg)}
+small,footer{color:#68738c;font-size:13px;font-weight:400}.badge{font-size:13px;background:#e1e7f9;border-radius:30px;padding:7px 14px;color:#405381}
+.grid{display:grid;grid-template-columns:340px 1fr;gap:22px}
+aside,section{border-radius:26px;padding:26px;background:white;box-shadow:0 9px 32px #18255408}
+aside{background:radial-gradient(ellipse at top right,#7489ff,transparent 60%),linear-gradient(145deg,#4154ed,#2334ac);color:white;position:relative;overflow:hidden}
+aside:before{content:"";position:absolute;border:1px solid #ffffff30;width:340px;height:340px;left:150px;top:-130px;border-radius:50%;box-shadow:0 0 0 28px #ffffff09,0 0 0 56px #ffffff09;pointer-events:none}
+h1,h2,p{margin:0}h1{font-size:26px;margin:8px 0}h2{font-size:19px}aside p{font-size:14px;color:#e9edff}aside small{letter-spacing:2px;color:#d5dcff}
+button,a,select{border:none;background:#edf0ff;color:#364ace;font:inherit;font-weight:600;cursor:pointer;border-radius:13px;padding:12px 16px;text-decoration:none;justify-content:center}
+button:hover,a:hover{filter:brightness(.95)}button:disabled{opacity:.6}svg{width:20px;height:20px;flex:none}
+#qr{width:190px;height:190px;background:white;border-radius:20px;margin:22px auto;display:grid;place-items:center;color:#4054ee}
+#qr svg{width:174px;height:174px}#qr .lucide{width:85px;height:85px;stroke-width:1}
+select,#copy,#open{width:100%;margin-top:10px}select{background:#ffffff20;color:white;font-size:14px}option{color:#222}#copy,#open{background:white}
+.primary{background:#4054ee;color:white}.danger{color:#b03754;background:#fff0f3;font-size:13px}
+section+section{margin-top:20px}.drop{text-align:center;background:#f6f8ff;border:1.5px dashed #bac5fa;border-radius:18px;margin:18px 0 8px;padding:23px 10px}.drop>svg{width:36px;height:36px;color:#485cf0}.actions{justify-content:center;flex-wrap:wrap;margin:12px 0}
+.file{display:flex;gap:12px;align-items:center;border-top:1px solid #eef0f6;padding:12px 0}.file span{flex:1;overflow-wrap:anywhere}.file svg{color:#4054ee}.file a{padding:10px}.empty{text-align:center;color:#768299;padding:25px 0 8px}
+footer{margin-top:18px}#notice{color:#4054ee;margin-top:10px;font-weight:600}#link{font:12px monospace;overflow-wrap:anywhere;margin-top:12px}
+[hidden]{display:none!important}.mobile .grid{display:block}.mobile{max-width:670px}.mobile nav{height:76px}
+@media(max-width:800px){.grid{display:block}main{padding:0 15px 75px}aside,section{padding:19px;border-radius:20px}aside{margin-bottom:16px}.brand small{display:none}nav{height:74px}.actions button{font-size:14px;padding:12px}h2{font-size:17px}}
 </style>
-<header><small>LOCAL NETWORK　 /　 01</small><h1>Share via HTTP</h1>同一局域网内，用浏览器接收文件</header>
-<section><input type=file multiple hidden id=files><input type=file accept=".vcf" hidden id=contact>
-<button class=primary id=pick_items onclick="files.click()">Pick items · 选取文件</button><button onclick="contact.click()">导入联系人 .vcf</button><button id=change_ip onclick="ipbox.showModal()">Change IP</button>
-<p id=statusText>可多选，合计最多 50 MiB。新分享会替换上一批。</p><div id=list></div>
-<article hidden id=active><code id=link_msg></code><button class=primary id=button_share_url onclick="copybox.showModal()">Share URL</button><button id=stop>停止分享</button><span id=notice></span></article></section>
-<footer>仅用于可信网络 · HTTP 明文传输 · 持链接者均可下载 · 关闭终端结束服务</footer>
-<dialog id=ipbox><h2>Change IP</h2><p>127.0.0.1 仅供本机测试。跨设备请选择局域网地址。</p><select id=addr></select><button class=primary onclick="refresh();ipbox.close()">应用</button></dialog>
-<dialog id=copybox><h2>Share URL</h2><code id=urlcopy></code><button class=primary id=copy>Copy</button><button onclick="copybox.close()">返回</button></dialog>
+<main><nav><div class=brand><span class=mark><i data-lucide=send></i></span>渡口 <small>Share via HTTP</small></div><span class=badge id=badge></span></nav>
+<div class=grid><aside><small>01　/　CONNECT</small><h1>连接 iPhone</h1><p>电脑和手机连接同一 Wi-Fi，使用 iPhone 相机扫码，在 Safari 中打开。</p>
+<div id=qr></div><button id=open>开启连接</button>
+<div id=pair><select aria-label="Change IP" id=ip></select><button id=copy><i data-lucide=copy></i>复制链接</button><div id=link></div></div></aside>
+<div id=panels><section id=send><div class=row><h2 id=sendtitle>发送到 iPhone</h2><button class=danger id=stop>结束连接</button></div>
+<div class=drop><i data-lucide=cloud-upload></i><p id=hint>拖放文件到这里，或点击下方按钮</p>
+<div class=actions><button class=primary id=pick><i data-lucide=plus></i>选择文件</button><button id=vc><i data-lucide=contact></i>联系人</button></div>
+<small id=limit>每批最多 50 MiB · 重新选择将替换当前文件</small></div>
+<input hidden multiple type=file id=files><input hidden type=file accept=".vcf,text/vcard" id=contact><div id=sent></div></section>
+<section id=receive><div class=row><h2 id=title>来自 iPhone</h2><button id=clear>清空收件箱</button></div><div id=inbox></div></section></div></div>
+<div id=notice role=status></div><footer>仅限可信网络 · HTTP 明文传输，持链接者均可收发。结束连接前请保存文件，关闭网页不会停止服务。</footer></main>
+<script src="/vendor/lucide.min.js"></script><script src="/vendor/qrcode.js"></script>
 <script>
-for(const ip of IPS_HERE)addr.add(new Option(ip,ip))
-addr.value='127.0.0.1'
-let path='',batch=[]
-function refresh(){
- active.hidden=!path
- notice.textContent=''
- link_msg.textContent=urlcopy.textContent='http://'+addr.value+':'+location.port+path
- list.replaceChildren()
- for(const file of batch){let d=document.createElement('div'),b=document.createElement('b');b.textContent=file.size.toLocaleString()+' B';d.append(b,file.name);list.append(d)}
- statusText.textContent=path?'正在分享 '+batch.length+' 项 · '+(addr.value==='127.0.0.1'?'仅本机链接':'局域网链接'):'可多选，合计最多 50 MiB。新分享会替换上一批。'
+const {admin,ips}=CONFIG_HERE,$=s=>document.querySelector(s),base=location.pathname+'/'
+let room='',previous='',busy=false
+function note(s){$('#notice').textContent=s}
+if(!admin){
+ $('main').className='mobile';$('aside').hidden=true;$('#clear').hidden=true
+ $('#panels').prepend($('#receive'));$('#title').textContent='来自电脑';$('#sendtitle').textContent='发送到电脑'
+ $('#hint').textContent='从照片图库或“文件”中选择';$('#limit').textContent='电脑收件箱最多 50 MiB，发送后请在电脑保存'
 }
-async function change(items){
- if(items.reduce((a,f)=>a+f.size,0)>50*1024**2)return alert('超出 50 MiB，原分享保留')
- const body=new FormData()
- items.forEach(f=>body.append('file',f))
- document.querySelectorAll('button').forEach(b=>b.disabled=true)
+for(const ip of ips)$('#ip').add(new Option('IP　'+ip+(ip==='127.0.0.1'?' · 本机':''),ip))
+function qr(){
+ if(!admin)return
+ $('#open').hidden=!!room;$('#pair').hidden=!room
+ if(!room){$('#qr').innerHTML='<i data-lucide="scan-line"></i>';lucide.createIcons();return}
+ let url='http://'+$('#ip').value+':'+location.port+'/'+room
+ $('#link').textContent=url
+ let code=qrcode(0,'M');code.addData(url);code.make();$('#qr').innerHTML=code.createSvgTag(4,16)
+}
+function render(id,items,download){
+ let box=$(id);box.replaceChildren()
+ for(let [key,name,size] of items){
+ let d=document.createElement('div');d.className='file';d.innerHTML='<i data-lucide="file"></i><span></span><small></small>'
+ d.querySelector('span').textContent=name;d.querySelector('small').textContent=size.toLocaleString()+' B'
+ if(download){let a=document.createElement('a');a.href=base+key;a.download=name;a.textContent='下载';d.append(a)}
+ box.append(d)}
+ if(id==='#inbox'&&!items.length)box.innerHTML='<div class=empty>暂无文件，收到后会在这里显示</div>'
+}
+async function sync(){
  try{
- let r=await fetch(location.href,{method:'POST',headers:{'X-Local':'1'},body:items.length?body:null})
+ let r=await fetch(base+'state',{cache:'no-store'})
  if(!r.ok)throw Error()
- path=await r.text();batch=items;refresh()
- }catch{alert('操作失败，请检查服务')}finally{document.querySelectorAll('button').forEach(b=>b.disabled=false)}
+ let s=await r.json(),sig=JSON.stringify(s)
+ if(previous===sig)return
+ if(!admin&&#panels.hidden){#panels.hidden=false;note('')}previous=sig;room=s.room;qr()
+ $('#badge').textContent=admin?(room?'电脑端 · 已开启':'电脑端 · 待连接'):'手机端 · 已连接'
+ $('#stop').hidden=!admin||!room;$('#clear').hidden=!admin||!s.inbox.length
+ render('#inbox',admin?s.inbox:s.outbox,true);if(admin)render('#sent',s.outbox,false)
+ lucide.createIcons()
+ }catch{previous='';$('#badge').textContent='连接中断';if(!admin){$('#panels').hidden=true;note('连接已结束或网络不可用，请重新扫码。')}}
 }
-files.onchange=contact.onchange=e=>{let a=[...e.target.files];e.target.value='';if(a.length)change(a)}
-document.getElementById('stop').onclick=()=>change([])
-copy.onclick=async()=>{try{await navigator.clipboard.writeText(urlcopy.textContent);copybox.close();notice.textContent='已复制链接'}catch{notice.textContent='请手动复制'}}
-</script>
+async function post(action,body){
+ let r=await fetch(base+action,{method:'POST',headers:{'X-Transfer':'1'},body})
+ if(!r.ok)throw Error(r.status===413?'容量不足，请先保存并清空收件箱':'操作失败，请检查连接')
+ await sync()
+}
+async function act(action){
+ if(action!=='open'&&!confirm('已保存需要的文件？此操作将清除临时数据。'))return
+ try{await post(action);note('')}catch(e){note(e.message)}
+}
+for(let id of ['open','stop','clear'])$('#'+id).onclick=()=>act(id)
+$('#ip').onchange=qr
+$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText($('#link').textContent);note('已复制链接')}catch{note('请手动复制二维码下方的地址')}}
+async function upload(items){
+ if(!items.length||busy)return
+ if(items.length>100||items.reduce((a,b)=>a+b.size,0)>52428800)return note('每批最多 100 个文件、50 MiB')
+ busy=true;note('正在发送，请保持页面打开…')
+ try{
+ if(admin&&!room)await post('open')
+ let body=new FormData();items.forEach(f=>body.append('file',f))
+ await post('upload',body);note('已发送 '+items.length+' 个文件')
+ }catch(e){note(e.message)}finally{busy=false}
+}
+$('#pick').onclick=()=>$('#files').click();$('#vc').onclick=()=>$('#contact').click()
+for(let el of document.querySelectorAll('input'))el.onchange=()=>{upload([...el.files]);el.value=''}
+$('.drop').ondragover=e=>e.preventDefault();$('.drop').ondrop=e=>{e.preventDefault();upload([...e.dataTransfer.files])}
+sync();setInterval(sync,1800)
+</script></html>
+
