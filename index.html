@@ -22,7 +22,14 @@ footer{margin-top:18px}#notice{color:#4054ee;margin-top:10px;font-weight:600}#li
 [hidden]{display:none!important}.mobile .grid{display:block}.mobile{max-width:670px}.mobile nav{height:76px}
 @media(max-width:800px){.grid{display:block}main{padding:0 15px 75px}aside,section{padding:19px;border-radius:20px}aside{margin-bottom:16px}.brand small{display:none}nav{height:74px}.actions button{font-size:14px;padding:12px}h2{font-size:17px}}
 </style>
-<main><nav><div class=brand><span class=mark><i data-lucide=send></i></span>渡口 <small>Share via HTTP</small></div><span class=badge id=badge></span></nav>
+<section id="boot" style="max-width:620px;margin:12vh auto"><h2>渡口 · 正在连接本机服务</h2><p id="help">若页面没有打开，请双击项目文件夹中的「启动.cmd」，并保持终端开启。</p></section>
+<script>
+if(location.protocol==="file:"){
+ document.querySelector("#boot h2").textContent="请通过「启动.cmd」打开渡口"
+ document.querySelector("#help").textContent="直接打开 index.html 无法生成二维码。请回到同一文件夹，双击「启动.cmd」，在自动打开的页面点击「开启连接」。"
+}
+</script>
+<main hidden><nav><div class=brand><span class=mark><i data-lucide=send></i></span>渡口 <small>Share via HTTP</small></div><span class=badge id=badge></span></nav>
 <div class=grid><aside><small>01　/　CONNECT</small><h1>连接 iPhone</h1><p>电脑和手机连接同一 Wi-Fi，使用 iPhone 相机扫码，在 Safari 中打开。</p>
 <div id=qr></div><button id=open>开启连接</button>
 <div id=pair><select aria-label="Change IP" id=ip></select><button id=copy><i data-lucide=copy></i>复制链接</button><div id=link></div></div></aside>
@@ -35,6 +42,7 @@ footer{margin-top:18px}#notice{color:#4054ee;margin-top:10px;font-weight:600}#li
 <div id=notice role=status></div><footer>仅限可信网络 · HTTP 明文传输，持链接者均可收发。结束连接前请保存文件，关闭网页不会停止服务。</footer></main>
 <script src="/vendor/lucide.min.js"></script><script src="/vendor/qrcode.js"></script>
 <script>
+if(location.protocol==="file:")throw new Error("Start app.py first")
 const {admin,ips}=CONFIG_HERE,$=s=>document.querySelector(s),base=location.pathname+'/'
 let room='',previous='',busy=false
 function note(s){$('#notice').textContent=s}
@@ -47,7 +55,7 @@ for(const ip of ips)$('#ip').add(new Option('IP　'+ip+(ip==='127.0.0.1'?' · �
 function qr(){
  if(!admin)return
  $('#open').hidden=!!room;$('#pair').hidden=!room
- if(!room){$('#qr').innerHTML='<i data-lucide="scan-line"></i>';lucide.createIcons();return}
+ if(!room){$('#qr').innerHTML='<i data-lucide="scan-line"></i>';window.lucide?.createIcons();return}
  let url='http://'+$('#ip').value+':'+location.port+'/'+room
  $('#link').textContent=url
  let code=qrcode(0,'M');code.addData(url);code.make();$('#qr').innerHTML=code.createSvgTag(4,16)
@@ -67,12 +75,12 @@ async function sync(){
  if(!r.ok)throw Error()
  let s=await r.json(),sig=JSON.stringify(s)
  if(previous===sig)return
- if(!admin&&#panels.hidden){#panels.hidden=false;note('')}previous=sig;room=s.room;qr()
+ if(!admin&&$('#panels').hidden){$('#panels').hidden=false;note('')}room=s.room;qr();previous=sig;$("#boot").hidden=true;$("main").hidden=false
  $('#badge').textContent=admin?(room?'电脑端 · 已开启':'电脑端 · 待连接'):'手机端 · 已连接'
  $('#stop').hidden=!admin||!room;$('#clear').hidden=!admin||!s.inbox.length
  render('#inbox',admin?s.inbox:s.outbox,true);if(admin)render('#sent',s.outbox,false)
- lucide.createIcons()
- }catch{previous='';$('#badge').textContent='连接中断';if(!admin){$('#panels').hidden=true;note('连接已结束或网络不可用，请重新扫码。')}}
+ window.lucide?.createIcons()
+ }catch(err){console.error(err);previous='';$('#badge').textContent='连接中断';if(!admin){$('#panels').hidden=true;note('连接已结束或网络不可用，请重新扫码。')}}
 }
 async function post(action,body){
  let r=await fetch(base+action,{method:'POST',headers:{'X-Transfer':'1'},body})
@@ -101,4 +109,6 @@ for(let el of document.querySelectorAll('input'))el.onchange=()=>{upload([...el.
 $('.drop').ondragover=e=>e.preventDefault();$('.drop').ondrop=e=>{e.preventDefault();upload([...e.dataTransfer.files])}
 sync();setInterval(sync,1800)
 </script></html>
+
+
 
