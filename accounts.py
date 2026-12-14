@@ -21,6 +21,7 @@ def identity(h,admin):
     token=cookies.get('ferry')
     entry=h.server.sessions.get(token.value) if token else None
     if entry and entry[0]==admin and entry[2]>time.time():
+        h.sid=hashlib.sha256(token.value.encode()).hexdigest()[:24]
         return entry[1]
 
 def enter(h,admin):
@@ -54,6 +55,11 @@ def enter(h,admin):
                 s.failures.clear()
         token=secrets.token_urlsafe(32)
         s.sessions={k:v for k,v in s.sessions.items() if v[2]>time.time()}
+        if not admin:
+            if len(s.devices)>=64:return h.send(b'',429)
+            if s.pin and not secrets.compare_digest(hashlib.sha256(password).digest(),s.pin):return h.send(b'',403)
+            sid=hashlib.sha256(token.encode()).hexdigest()[:24]
+            s.devices[sid]=dict(id=sid,name=name,ip=h.client_address[0],status='pending',up=True,down=True,joined=time.strftime('%H:%M:%S'),seen=int(time.time()))
         s.sessions[token]=(admin,name,time.time()+43200)
         h.cookie='ferry='+token+'; HttpOnly; SameSite=Lax; Path=/'+h.path.split('/')[1]
     h.send()
@@ -67,4 +73,3 @@ def record(h,peer,direction,files):
 def history(s):
     with closing(db(s)) as c:
         return json.dumps(c.execute('SELECT stamp,peer,ip,direction,filename,bytes FROM transfers ORDER BY id DESC').fetchall()).encode()
-

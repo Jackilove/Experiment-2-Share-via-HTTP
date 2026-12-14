@@ -8,11 +8,12 @@ h1{font-size:34px;margin:70px 0 12px}form{padding:50px}h2{font-size:26px;margin:
 </style><article><aside>◢　渡口　 /　Share via HTTP<h1>从电脑到手机，<br>也从手机到电脑。</h1>局域网双向传输</aside>
 <form><h2></h2><p></p><label id=label></label><input id=user required maxlength=32 autocomplete=username><div id=secret>密码<input id=pw type=password minlength=8 placeholder="至少 8 位"></div><button id=enter></button><small role=alert></small></form></article>
 <script>
-const {admin,registered}=CONFIG_HERE,$=s=>document.querySelector(s)
+const {admin,registered,protected:locked}=CONFIG_HERE,$=s=>document.querySelector(s)
 $('h2').textContent=admin?(registered?'欢迎回来':'创建本机账户'):'加入传输'
 $('p').textContent=admin?'账户和传输记录保存在本机。':'电脑将记录昵称、IP、文件名、大小、方向和时间。请仅在可信网络中加入。'
 $('#label').textContent=admin?'用户名':'你的昵称或设备名'
-$('#secret').hidden=!admin;$('#pw').required=admin
+$('#secret').hidden=!admin&&!locked;$('#pw').required=admin||locked
+if(!admin){$('#pw').minLength=1;$('#pw').placeholder='输入电脑设置的分享密码';$('p').textContent+=' 加入后请等待电脑批准，聊天内容对本次连接的成员可见。'}
 $('#enter').textContent=admin?(registered?'登录':'创建账户并登录'):'同意并加入'
 $('form').onsubmit=async e=>{
  e.preventDefault();$('#enter').disabled=true
