@@ -1,0 +1,5 @@
+frames/
+__pycache__/
+node_modules/
+*.docx
+*.mp4

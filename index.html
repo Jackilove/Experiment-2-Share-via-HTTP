@@ -1,0 +1,43 @@
+<!doctype html><meta charset=utf-8><title>Share via HTTP</title>
+<style>
+body{background:#edf4f3;color:#123849;font:16px "Microsoft YaHei";margin:5vh auto;width:82%;max-width:920px}
+header,section,dialog{padding:30px 36px;border:0;border-radius:22px;background:white;margin-bottom:16px}
+header{background:#103748;color:white}small{letter-spacing:3px;color:#55debd}h1{margin:12px 0 4px}p{margin:10px 0 20px}
+button,select{font:inherit;padding:12px 21px;border:none;border-radius:10px;background:#dcf3ee;color:#07594f;cursor:pointer;margin-right:8px}
+.primary{background:#007963;color:white}#list div,code{display:block;background:#eff6f7;padding:14px;margin:8px 0;border-radius:9px;overflow-wrap:anywhere}code{font-size:18px}dialog{margin:auto}dialog::backdrop{background:#12384999}#stop{color:#a13830;background:#fff0ec}b{float:right}footer{color:#506975}
+</style>
+<header><small>LOCAL NETWORK　 /　 01</small><h1>Share via HTTP</h1>同一局域网内，用浏览器接收文件</header>
+<section><input type=file multiple hidden id=files><input type=file accept=".vcf" hidden id=contact>
+<button class=primary id=pick_items onclick="files.click()">Pick items · 选取文件</button><button onclick="contact.click()">导入联系人 .vcf</button><button id=change_ip onclick="ipbox.showModal()">Change IP</button>
+<p id=statusText>可多选，合计最多 50 MiB。新分享会替换上一批。</p><div id=list></div>
+<article hidden id=active><code id=link_msg></code><button class=primary id=button_share_url onclick="copybox.showModal()">Share URL</button><button id=stop>停止分享</button><span id=notice></span></article></section>
+<footer>仅用于可信网络 · HTTP 明文传输 · 持链接者均可下载 · 关闭终端结束服务</footer>
+<dialog id=ipbox><h2>Change IP</h2><p>127.0.0.1 仅供本机测试。跨设备请选择局域网地址。</p><select id=addr></select><button class=primary onclick="refresh();ipbox.close()">应用</button></dialog>
+<dialog id=copybox><h2>Share URL</h2><code id=urlcopy></code><button class=primary id=copy>Copy</button><button onclick="copybox.close()">返回</button></dialog>
+<script>
+for(const ip of IPS_HERE)addr.add(new Option(ip,ip))
+addr.value='127.0.0.1'
+let path='',batch=[]
+function refresh(){
+ active.hidden=!path
+ notice.textContent=''
+ link_msg.textContent=urlcopy.textContent='http://'+addr.value+':'+location.port+path
+ list.replaceChildren()
+ for(const file of batch){let d=document.createElement('div'),b=document.createElement('b');b.textContent=file.size.toLocaleString()+' B';d.append(b,file.name);list.append(d)}
+ statusText.textContent=path?'正在分享 '+batch.length+' 项 · '+(addr.value==='127.0.0.1'?'仅本机链接':'局域网链接'):'可多选，合计最多 50 MiB。新分享会替换上一批。'
+}
+async function change(items){
+ if(items.reduce((a,f)=>a+f.size,0)>50*1024**2)return alert('超出 50 MiB，原分享保留')
+ const body=new FormData()
+ items.forEach(f=>body.append('file',f))
+ document.querySelectorAll('button').forEach(b=>b.disabled=true)
+ try{
+ let r=await fetch(location.href,{method:'POST',headers:{'X-Local':'1'},body:items.length?body:null})
+ if(!r.ok)throw Error()
+ path=await r.text();batch=items;refresh()
+ }catch{alert('操作失败，请检查服务')}finally{document.querySelectorAll('button').forEach(b=>b.disabled=false)}
+}
+files.onchange=contact.onchange=e=>{let a=[...e.target.files];e.target.value='';if(a.length)change(a)}
+document.getElementById('stop').onclick=()=>change([])
+copy.onclick=async()=>{try{await navigator.clipboard.writeText(urlcopy.textContent);copybox.close();notice.textContent='已复制链接'}catch{notice.textContent='请手动复制'}}
+</script>
