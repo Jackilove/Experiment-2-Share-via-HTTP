@@ -1,3 +1,4 @@
+import accounts
 import secrets, socket, json, threading, webbrowser, re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -24,6 +25,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def send(self,body=b'',status=200,name=None,mime='text/html; charset=utf-8'):
         self.send_response(status)
+        if hasattr(self,'cookie'):self.send_header('Set-Cookie',self.cookie)
         if name:
             self.send_header('Content-Disposition',"attachment; filename*=UTF-8''"+quote(name,safe=''))
             mime='application/octet-stream'
@@ -52,22 +54,40 @@ class Handler(BaseHTTPRequestHandler):
         with s.lock:
             admin,valid,tail=self.route()
             if not valid:return self.gone()
+            peer=accounts.identity(self,admin)
+            if not peer:
+                if tail:return self.send(b'',401)
+                cfg=json.dumps(dict(admin=admin,registered=s.registered))
+                return self.send((ROOT/'login.html').read_text('utf-8-sig').replace('CONFIG_HERE',cfg).encode())
+            if admin and tail=='history':return self.send(accounts.history(s),mime='application/json')
             if not tail:
                 config=dict(admin=admin,ips=addresses() if admin else [])
                 page=(ROOT/'index.html').read_text('utf-8-sig').replace('CONFIG_HERE',json.dumps(config))
                 return self.send(page.encode())
             if tail=='state':
                 def manifest(box):return [[k,n,len(b)] for k,(n,b) in box.items()]
-                obj=dict(room=s.room,outbox=manifest(s.outbox),inbox=manifest(s.inbox) if admin else [])
+                obj=dict(user=peer,room=s.room,outbox=manifest(s.outbox),inbox=manifest(s.inbox) if admin else [])
                 return self.send(json.dumps(obj).encode(),mime='application/json')
             file=(s.inbox if admin else s.outbox).get(tail)
-        if file:return self.send(file[1],name=file[0])
+        if file:
+            self.send(file[1],name=file[0])
+            if not admin:accounts.record(self,peer,'发出',[file])
+            return
         self.gone()
 
     def do_POST(self):
         s=self.server
         admin,valid,tail=self.route()
         if not valid or self.headers.get('X-Transfer')!='1':return self.send(b'',403)
+        if tail=='enter':return accounts.enter(self,admin)
+        peer=accounts.identity(self,admin)
+        if not peer:return self.send(b'',401)
+        if admin and tail=='logout':
+            with s.lock:
+                s.sessions.clear()
+                s.room=''
+                s.inbox={};s.outbox={}
+            return self.send()
         if tail in ('open','stop','clear') and admin:
             with s.lock:
                 if tail=='clear':s.inbox={}
@@ -97,12 +117,16 @@ class Handler(BaseHTTPRequestHandler):
                 batch=files if admin else {**s.inbox,**files}
                 if len(batch)>100 or sum(len(b) for n,b in batch.values())>LIMIT:return self.send(b'',413)
                 if admin:s.outbox=batch
-                else:s.inbox=batch
+                else:
+                    accounts.record(self,peer,'收到',files.values())
+                    s.inbox=batch
             self.send()
         finally:s.slots.release()
 
-def start(bind='0.0.0.0'):
+def start(bind='0.0.0.0',database=ROOT/'ferry.sqlite3'):
     s=ThreadingHTTPServer((bind,0),Handler)
+    s.database=database
+    accounts.setup(s)
     s.host='127.0.0.1:'+str(s.server_port)
     s.key=secrets.token_urlsafe(24)
     s.room=''

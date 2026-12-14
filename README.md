@@ -12,3 +12,7 @@ Windows 与 iPhone 在同一局域网双向收发。手机使用 Safari，无需
 ## 复现与组件
 测试另装 Node.js、Edge，运行 npm install --no-save playwright 后 npm test。独立电脑和移动视口通过回环地址自动联测，截图写入 frames。实机验收请按第 2–5 步操作，核对下载内容及结束后的旧链接。详见 TRACE.md。
 vendor 内含 [Lucide 0.468.0](https://github.com/lucide-icons/lucide) 与 [QRCode Generator 1.4.4](https://github.com/kazuhikoarase/qrcode-generator)，保留原始许可声明。
+
+## 登录与传输记录
+首次启动请在电脑创建一个本机账户，密码至少 8 位。以后登录后才能打开传输页。手机扫码填写昵称并同意记录后即可加入，无需输入电脑密码。退出登录会结束本进程全部连接并清空暂存，请先下载需要保留的文件。
+“传输记录”支持昵称、文件名、IP、日期和方向筛选，点击刷新获取最新记录。收到指手机上传入箱，发出指电脑服务完成写出，不保证手机已经保存。昵称由对方自填，IP 可能变化，不可作为实名证明。本机 ferry.sqlite3 包含加盐密码摘要和明文传输元数据，不保存文件内容。记录长期留存，勿将数据库上传或交给他人。每次测试使用独立临时库。

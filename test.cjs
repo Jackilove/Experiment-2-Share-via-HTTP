@@ -1,5 +1,5 @@
 const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert'),cp=require('child_process')
-const server=cp.spawn('python',['-u','-c',"import app,threading;s=app.start('127.0.0.1');print('http://'+s.host+'/'+s.key);threading.Event().wait()"])
+const server=cp.spawn('python',['-u','-c',"import app,threading,tempfile;t=tempfile.TemporaryDirectory();s=app.start('127.0.0.1',t.name+'/test.sqlite3');print('http://'+s.host+'/'+s.key);threading.Event().wait()"])
 server.stderr.pipe(process.stderr)
 server.stdout.once('data',async data=>{
 let b
@@ -9,6 +9,9 @@ const ctx=await b.newContext({viewport:{width:1280,height:800},permissions:['cli
 const p=await ctx.newPage(),q=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
 for(let page of [p,q]){page.setDefaultTimeout(5500);page.on('pageerror',console.error);page.on('dialog',d=>d.accept())}
 await p.goto(data.toString().trim())
+const login=async()=>{await p.fill('#user','Demo');await p.fill('#pw','Demo-test-only');await p.click('#enter')}
+assert.equal((await p.request.get(p.url()+'/history')).status(),401)
+await login()
 fs.mkdirSync('frames',{recursive:true})
 let i=0
 async function shot(t){
@@ -26,7 +29,7 @@ await p.click('#copy')
 await p.waitForSelector('#notice:text("已复制")')
 let url=await p.evaluate(()=>navigator.clipboard.readText())
 assert.equal(url,await p.textContent('#link'))
-await q.goto(url);await q.waitForSelector('#badge:text("已连接")')
+await q.goto(url);await q.fill('#user','测试手机');await q.click('#enter');await q.waitForSelector('#badge:text("已连接")')
 await shot('03   本次用回环地址和 390 × 844 手机视口模拟连接')
 const a={name:'旅行清单.txt',mimeType:'text/plain',buffer:Buffer.from('相机、充电器、水杯')},m={name:'Kkk.vcf',mimeType:'text/vcard',buffer:Buffer.from('BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Kkk\r\nEND:VCARD\r\n')},v={name:'照片.png',mimeType:'image/png',buffer:fs.readFileSync('frames/m2.png')}
 async function pick(page,items,id='#pick'){
@@ -68,5 +71,18 @@ assert(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
 await p.click('#stop');await q.waitForSelector('#badge:text("中断")')
 assert.equal((await q.request.get(url)).status(),404)
 await shot('12   结束连接后二维码失效，原手机地址返回 404')
+await p.click('#logs')
+await p.waitForSelector('tbody tr:nth-child(3)')
+assert.equal(await p.locator('tbody tr').count(),3)
+await p.fill('#search','照片')
+assert.equal(await p.locator('tbody tr').count(),1)
+await p.fill('#search','')
+await p.screenshot({path:'frames/history.png'})
+await p.click('#logout')
+await p.waitForSelector('#user')
+await login()
+await p.click('#logs')
+await p.waitForSelector('tbody tr:nth-child(3)')
+console.log('PASS login, history, filter, logout and re-login')
 }catch(e){console.error(e);process.exitCode=1}finally{if(b)await b.close();server.kill()}
 })

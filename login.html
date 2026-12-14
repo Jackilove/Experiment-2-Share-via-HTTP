@@ -1,0 +1,24 @@
+<!doctype html><html lang=zh><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>渡口 · 登录</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;font:15px/1.7 "Microsoft YaHei",sans-serif;color:#172747;background:radial-gradient(circle at 18% 10%,#dfe6ff,transparent 44%),#f5f7fc}
+article{background:white;border-radius:28px;box-shadow:0 24px 80px #223b8915;display:grid;grid-template-columns:1fr 1.1fr;width:min(910px,94vw);overflow:hidden}
+aside{background:linear-gradient(145deg,#667aff,#2638ba);padding:46px;color:white;position:relative;overflow:hidden}aside:after{content:"";position:absolute;bottom:-225px;left:-80px;width:490px;height:420px;border:1px solid #ffffff70;border-radius:50%;box-shadow:0 0 0 35px #ffffff15,0 0 0 70px #ffffff12,0 0 0 105px #ffffff0d}
+h1{font-size:34px;margin:70px 0 12px}form{padding:50px}h2{font-size:26px;margin:0}p{color:#67728c}input,button{display:block;font:inherit;border:1px solid #d9e0ef;padding:12px 15px;width:100%;border-radius:12px;margin:7px 0 18px}button{background:#4255ec;color:white;cursor:pointer;border:none}small{color:#ae2741}
+@media(max-width:700px){article{display:block}aside{padding:22px}h1,aside:after{display:none}form{padding:25px}}
+</style><article><aside>◢　渡口　 /　Share via HTTP<h1>从电脑到手机，<br>也从手机到电脑。</h1>局域网双向传输</aside>
+<form><h2></h2><p></p><label id=label></label><input id=user required maxlength=32 autocomplete=username><div id=secret>密码<input id=pw type=password minlength=8 placeholder="至少 8 位"></div><button id=enter></button><small role=alert></small></form></article>
+<script>
+const {admin,registered}=CONFIG_HERE,$=s=>document.querySelector(s)
+$('h2').textContent=admin?(registered?'欢迎回来':'创建本机账户'):'加入传输'
+$('p').textContent=admin?'账户和传输记录保存在本机。':'电脑将记录昵称、IP、文件名、大小、方向和时间。请仅在可信网络中加入。'
+$('#label').textContent=admin?'用户名':'你的昵称或设备名'
+$('#secret').hidden=!admin;$('#pw').required=admin
+$('#enter').textContent=admin?(registered?'登录':'创建账户并登录'):'同意并加入'
+$('form').onsubmit=async e=>{
+ e.preventDefault();$('#enter').disabled=true
+ try{let r=await fetch(location.pathname+'/enter',{method:'POST',headers:{'X-Transfer':'1'},body:JSON.stringify({name:$('#user').value,password:$('#pw').value})})
+ if(r.ok)return location.reload()
+ $('small').textContent=r.status===429?'请一分钟后重试':r.status===403?'用户名或密码错误，或连接已结束':'请检查输入'
+ }catch{$('small').textContent='连接失败，请重新打开'}finally{$('#enter').disabled=false}
+}
+</script></html>
